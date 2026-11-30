@@ -54,12 +54,16 @@ services:
     command: ["node", "apps/catalog-service/dist/main.js"]
     environment:
       <<: [*backend-env, *db-env]
+      AUTH_SERVICE_URL: http://auth:4001
       CATALOG_UPLOAD_DIR: /var/lib/ok-family/uploads
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - catalog_uploads:/var/lib/ok-family/uploads
-    depends_on: *after-migration
+    depends_on:
+      <<: *after-migration
+      auth:
+        condition: service_healthy
     healthcheck:
       <<: *health
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4002/api/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]

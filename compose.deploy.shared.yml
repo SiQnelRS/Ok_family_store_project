@@ -14,11 +14,6 @@ services:
           create_host_path: false
   commerce:
     networks: [default, development]
-    environment:
-      STRIPE_MODE: test
-      STRIPE_CHECKOUT_ENABLED: "false"
-      STRIPE_SECRET_KEY: ""
-      STRIPE_WEBHOOK_SECRET: ""
 
 networks:
   development:
