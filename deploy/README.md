@@ -43,7 +43,7 @@ Con este modo, los cambios que hagas en la tienda remota también se guardan en 
    docker compose --env-file .env.deploy -f compose.deploy.yml -f compose.deploy.shared.yml up -d --no-build --wait
    ```
 
-La configuración compartida mantiene Stripe desactivado. Para volver a la base de ensayo separada, usa tu copia privada de la configuración anterior con `compose.deploy.local.yml` en lugar de `compose.deploy.shared.yml`.
+La configuración compartida respeta `STRIPE_MODE`, `STRIPE_CHECKOUT_ENABLED`, `STRIPE_SECRET_KEY` y `STRIPE_WEBHOOK_SECRET` del entorno. Para una demostración remota usa exclusivamente credenciales de sandbox, `STRIPE_MODE=test` y un listener local de Stripe; nunca reutilices claves reales. Para volver a la base de ensayo separada, usa tu copia privada de la configuración anterior con `compose.deploy.local.yml` en lugar de `compose.deploy.shared.yml`.
 
 ## VM con PostgreSQL externo
 
