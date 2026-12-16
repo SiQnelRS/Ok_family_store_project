@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { ADMIN_COOKIE, gatewayOrigin } from "../../../../lib/admin";
+import { isSameOrigin } from "../../../../lib/same-origin";
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "no-store" };
 const error = (message: string, status: number) =>
@@ -50,21 +51,8 @@ async function handle(request: Request, context: Context) {
               ? "/api/admin/" + joined
               : null;
   if (!routes) return error("Operación no disponible.", 404);
-  if (method !== "GET") {
-    let sameOrigin = false;
-    try {
-      const origin = new URL(request.headers.get("origin") || "");
-      // Next puede normalizar request.url a localhost; Host conserva el dominio usado por el navegador.
-      sameOrigin =
-        origin.host === request.headers.get("host")?.toLowerCase() &&
-        origin.protocol === new URL(request.url).protocol &&
-        ["http:", "https:"].includes(origin.protocol);
-    } catch {
-      /* Un Origin ausente o invalido no autoriza escrituras. */
-    }
-    if (!sameOrigin || request.headers.get("sec-fetch-site") === "cross-site")
-      return error("No pudimos validar la solicitud. Recarga la página.", 403);
-  }
+  if (method !== "GET" && !isSameOrigin(request))
+    return error("No pudimos validar la solicitud. Recarga la página.", 403);
   if (
     method !== "GET" &&
     !request.headers.get("content-type")?.startsWith("application/json")

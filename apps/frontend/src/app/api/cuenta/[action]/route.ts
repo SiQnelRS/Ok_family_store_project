@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { gatewayOrigin } from "../../../../lib/admin";
+import { isSameOrigin } from "../../../../lib/same-origin";
 export const runtime = "nodejs";
 const headers = {"Cache-Control": "no-store"};
 const fail = (message: string, status: number) => NextResponse.json({message}, {status, headers});
@@ -8,10 +9,7 @@ type Context = {params: Promise<{action: string}>};
 export async function POST(request: Request, {params}: Context) {
   const {action} = await params;
   if (!["register", "login", "logout", "profile", "password"].includes(action)) return fail("Operación no disponible.", 404);
-  try {
-    const origin = new URL(request.headers.get("origin") || "");
-    if (origin.host !== request.headers.get("host")?.toLowerCase() || origin.protocol !== new URL(request.url).protocol || !["http:", "https:"].includes(origin.protocol) || request.headers.get("sec-fetch-site") === "cross-site") return fail("No pudimos validar la solicitud.", 403);
-  } catch { return fail("No pudimos validar la solicitud.", 403); }
+  if (!isSameOrigin(request)) return fail("No pudimos validar la solicitud.", 403);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return fail("Formato no válido.", 415);
   const reader = request.body?.getReader(); if (!reader) return fail("Faltan los datos.", 400);
   const chunks: Uint8Array[] = []; let size = 0;

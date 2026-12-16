@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { gatewayOrigin } from "../../../../lib/admin";
+import { isSameOrigin } from "../../../../lib/same-origin";
 export const runtime = "nodejs";
 const headers = {"Cache-Control": "no-store"};
 const fail = (message: string, status: number) => NextResponse.json({message}, {status, headers});
@@ -9,10 +10,7 @@ async function handle(request: Request, {params}: Context) {
   const path = (await params).path.join("/"), method = request.method;
   const valid = (path === "orders" && ["GET","POST"].includes(method)) || (/^orders\/[a-f0-9-]{36}\/(?:cancel|pay)$/.test(path) && method === "POST") || (path === "cart" && ["GET","POST"].includes(method)) || (/^cart\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path) && method === "DELETE") || (path === "addresses" && ["GET","POST"].includes(method)) || (/^addresses\/[a-f0-9-]{36}$/.test(path) && ["PATCH","DELETE"].includes(method)) || (/^addresses\/[a-f0-9-]{36}\/(?:coverage|quote)$/.test(path) && method === "GET") || (path === "pickup/quote" && method === "GET");
   if (!valid) return fail("Operación no disponible.", 404);
-  if (method !== "GET") {
-    try { const origin = new URL(request.headers.get("origin") || ""); if (origin.host !== request.headers.get("host")?.toLowerCase() || origin.protocol !== new URL(request.url).protocol || !["http:", "https:"].includes(origin.protocol) || request.headers.get("sec-fetch-site") === "cross-site") return fail("No pudimos validar la solicitud.", 403); }
-    catch { return fail("No pudimos validar la solicitud.", 403); }
-  }
+  if (method !== "GET" && !isSameOrigin(request)) return fail("No pudimos validar la solicitud.", 403);
   const token = (await cookies()).get("okfamily_customer")?.value;
   if (!token) return fail("Inicia sesión para continuar.", 401);
   let body: string | undefined;
