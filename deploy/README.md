@@ -47,7 +47,7 @@ La configuración compartida respeta `STRIPE_MODE`, `STRIPE_CHECKOUT_ENABLED`, `
 
 ## VM con PostgreSQL externo
 
-Usa solo `compose.deploy.yml` en la VM. Ajusta `DATABASE_URL` para apuntar al PostgreSQL accesible desde los contenedores. Si usas Cloud SQL Auth Proxy instalado en la VM, su puerto debe escuchar en una dirección accesible desde la red de Docker, con acceso restringido a esa red. En ese caso los contenedores pueden usar `host.docker.internal`. Si el usuario que aplica las migraciones es distinto del usuario de la aplicación, configura también `MIGRATION_DATABASE_URL`.
+Usa solo `compose.deploy.yml` en la VM. Ajusta `DATABASE_URL` para apuntar al PostgreSQL accesible desde los contenedores. Si la base de datos está fuera de Docker, usa una dirección accesible desde la red de los contenedores y restringe su acceso. Si el usuario que aplica las migraciones es distinto del usuario de la aplicación, configura también `MIGRATION_DATABASE_URL`.
 
 Para publicar Nginx directamente por HTTPS, configura `WEB_ORIGIN=https://tu-dominio`, `DEPLOY_BIND_IP=0.0.0.0` y `DEPLOY_HTTPS_PORT=443`. Pon el certificado y la clave, llamados `fullchain.pem` y `privkey.pem`, en `DEPLOY_TLS_DIR`. Configura la emisión y renovación del certificado en el host y recarga Nginx al renovar. Conserva un respaldo del volumen `catalog_uploads`, además del respaldo de PostgreSQL.
 
@@ -58,4 +58,4 @@ docker compose --env-file .env.deploy -f compose.deploy.yml build frontend migra
 docker compose --env-file .env.deploy -f compose.deploy.yml up -d --no-build --wait
 ```
 
-Commerce recibe los secretos de Stripe al arrancar. Configura el webhook en Workbench con la URL pública y sigue la [guía de Stripe](../stripe-guide.md#despliegue-con-stripe) para validar primero contra la sandbox. Mantén los secretos en un archivo privado de despliegue o inyéctalos desde el gestor de secretos de Google Cloud.
+Commerce recibe los secretos de Stripe al arrancar. Configura el webhook en Workbench con la URL pública y sigue la [guía de Stripe](../stripe-guide.md#despliegue-con-stripe) para validar primero contra la sandbox. Mantén los secretos en un archivo privado de despliegue o inyéctalos desde un gestor de secretos.

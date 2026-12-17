@@ -1,37 +1,20 @@
-# Ok Family Store
+# OK Family Store
 
-Base de desarrollo para la tienda de productos y lotes de disponibilidad limitada descrita en [el plan original](ok-family-plan-arquitectura.md).
+OK Family Store is a local retail storefront for individual products and limited-stock bundles. It includes a customer account, cart, pickup or local delivery, reserved orders, Stripe Checkout in test mode, and an owner dashboard.
 
-Incluye un catálogo de lectura conectado a PostgreSQL, una interfaz Next.js, un gateway y tres servicios NestJS separados. Auth gestiona el acceso privado del administrador; Commerce gestiona el carrito, las direcciones y la consulta de cobertura local.
+The project is a Node.js 24 and TypeScript monorepo with npm workspaces. Next.js serves the storefront and private dashboard; a NestJS API gateway connects the Auth, Catalog, and Commerce services. PostgreSQL 17 stores the data through Prisma.
 
-## Alcance
+## Prerequisites
 
-- Monorepo con npm workspaces, TypeScript y Node.js 24.
-- Frontend Next.js, gateway HTTP y servicios Auth, Catalog y Commerce.
-- Catálogo publicado con búsqueda, filtros, paginación y consulta por slug.
-- Panel privado para crear, editar, publicar, ocultar y eliminar productos, con carga de fotografías e historial.
-- PostgreSQL 17, Prisma 7, migraciones y tres publicaciones de demostración.
-- Modelos iniciales para usuarios, direcciones, productos, reservas, pedidos, pagos y eventos.
-- Validación de parámetros, cabeceras de seguridad, CORS y límite de solicitudes.
-- Compilación, comprobación de tipos, análisis estático y pruebas automatizadas.
+- Node.js 24 and npm
+- Docker with Docker Compose, or a PostgreSQL 17 instance
+- Free local ports: 3000, 4000–4003, and 55432 when using the included database container
 
-**Ya hay registro e inicio de sesión de clientes con correo y contraseña. El cobro con tarjeta y los webhooks se ejecutan en modo de prueba. Todavía no hay recuperación de contraseña. La creación de pedidos aparta las existencias en PostgreSQL.** Esta base no está lista para recibir compras reales.
+On Windows PowerShell, use `npm.cmd` instead of `npm` if script execution prevents `npm.ps1` from running. The commands below use `npm.cmd`; use `npm` on other platforms.
 
-## Requisitos
+## Run locally
 
-- Node.js 24 y npm.
-- Docker con Docker Compose, o PostgreSQL 17 instalado por separado.
-- Puertos locales 3000, 4000 a 4003 y 55432 disponibles.
-
-Docker Compose inicia únicamente PostgreSQL. Las aplicaciones se ejecutan en el equipo con npm. El puerto 55432 del equipo corresponde al 5432 del contenedor.
-
-## Despliegue
-
-Consulta la [guía de Docker Compose](deploy/README.md) para ensayar el arranque completo y preparar el despliegue en Google Cloud.
-
-## Arranque local
-
-Desde la raíz del proyecto, en PowerShell:
+From the repository root:
 
 ```powershell
 npm.cmd ci
@@ -45,66 +28,30 @@ npm.cmd run admin:create
 npm.cmd run dev
 ```
 
-El archivo `package-lock.json` fija las versiones. En PowerShell se usa `npm.cmd` para evitar el bloqueo de `npm.ps1`; en otras terminales puedes usar `npm`. Copia `.env.example` solamente en la primera configuración para conservar cualquier ajuste posterior de `.env`.
+Copy `.env.example` only during initial setup so you do not overwrite your own `.env`. If PostgreSQL is still starting, wait for `docker compose ps` to report it healthy before retrying `db:deploy`. The development command starts the frontend and four backend processes with change detection. Open [http://localhost:3000](http://localhost:3000); stop the processes with `Ctrl+C`.
 
-PostgreSQL debe estar disponible antes de aplicar la migración. Consulta su estado con `docker compose ps`; si todavía está iniciando, espera a que esté saludable y repite `npm.cmd run db:deploy`.
+`db:seed` adds three explicitly marked sample products and does not reset existing stock. Sample images are served from `apps/frontend/public/images/`. The seed refuses to run with `NODE_ENV=production`.
 
-Abre [http://localhost:3000](http://localhost:3000). El comando de desarrollo genera el cliente Prisma, compila las dependencias y los servicios, e inicia los procesos con seguimiento de cambios. Detén la sesión con `Ctrl+C`.
-
-Las tres publicaciones cargadas por `db:seed` son ejemplos, marcados con `isDemo`; no representan existencias reales. Ejecutar la carga nuevamente conserva los datos y la disponibilidad de publicaciones existentes. Las fotos de referencia de `images/` se sirven desde `apps/frontend/public/images/`. La carga agrega la foto correspondiente a los ejemplos que todavía no tienen imágenes, sin duplicarlas ni reemplazar las existentes. La carga se rechaza cuando `NODE_ENV=production`.
-
-| Componente | Dirección local | Función actual |
+| Service | Local address | Responsibility |
 | --- | --- | --- |
-| Frontend | `http://localhost:3000` | Interfaz del catálogo |
-| API Gateway | `http://127.0.0.1:4000` | Entrada HTTP y acceso al catálogo |
-| Auth | `http://127.0.0.1:4001` | Acceso y sesiones de administración |
-| Catalog | `http://127.0.0.1:4002` | Lectura de publicaciones desde PostgreSQL |
-| Commerce | `http://127.0.0.1:4003` | Carrito, direcciones y cobertura local |
-| PostgreSQL | `127.0.0.1:55432` | Persistencia de desarrollo |
+| Frontend | `http://localhost:3000` | Storefront and owner dashboard |
+| API gateway | `http://127.0.0.1:4000` | Public API and service routing |
+| Auth | `http://127.0.0.1:4001` | Customer and owner sessions |
+| Catalog | `http://127.0.0.1:4002` | Products, stock, and uploaded images |
+| Commerce | `http://127.0.0.1:4003` | Cart, orders, delivery, and payments |
+| PostgreSQL | `127.0.0.1:55432` | Development database |
 
-## Cuenta de clientes
+## Main workflows
 
-En /cuenta los clientes pueden registrarse, iniciar sesión y cerrarla. La contraseña requiere al menos 12 caracteres; la sesión dura 12 horas y se revoca al cerrar sesión. Desde su cuenta, cada cliente puede actualizar su nombre y cambiar su contraseña proporcionando la actual; al cambiarla se cierran todas sus sesiones. Las cuentas de clientes no pueden acceder a administración. La recuperación de contraseña y el inicio con Google se incorporarán después.
+Customers register and sign in at `/cuenta`. They can change their name and password, manage delivery addresses, and see their orders. Changing a password revokes their existing sessions. Password recovery and email verification are not implemented.
 
-## Carrito, entrega local y recogida en tienda
+At `/carrito`, customers choose store pickup or local delivery. Commerce calculates prices and stock on the server and reserves available items for 15 minutes when an order is placed. Pickup has no delivery fee. Delivery coverage and real rates still require a business decision. Once available, configure `LOCAL_DELIVERY_RATES_JSON` in Commerce as a JSON map of five-digit postal codes to fees in MXN cents, then restart Commerce. An empty value means rates are pending.
 
-En /carrito, los clientes pueden elegir entre entrega a domicilio y recoger en tienda. Para recoger, el sitio muestra la dirección del local —Boulevard de las Rosas 233, Jardines de Durango, Durango— y su horario publicado, de 12:00 p. m. a 8:30 p. m. Esta opción no añade costo de envío.
+Create the owner account with `npm.cmd run admin:create`. Its generated local credentials are stored in the private `.env.admin.local` file. Sign in at [http://localhost:3000/admin](http://localhost:3000/admin) to manage products, photos, stock, customers, and orders. Uploaded photos are stored in `.data/uploads/`; back up this directory together with PostgreSQL. See the [owner guide](apps/frontend/admin-guide.md).
 
-El carrito consulta los precios y existencias actuales del catálogo y calcula los importes en el servidor. Al pulsar **Crear pedido y reservar**, Commerce guarda los precios, el destino y las cantidades, aparta las unidades durante 15 minutos y vacía el carrito en una transacción. En /cuenta/pedidos puedes ver y cancelar el pedido. Commerce libera las reservas vencidas al iniciar y cada 15 segundos. Consulta [la guía de Stripe Checkout para desarrollo y despliegue](stripe-guide.md) para pagar un pedido.
+Stripe Checkout is available for reserved orders when test credentials and a webhook listener are configured. See the [Stripe guide](stripe-guide.md) for setup and payment tests. Do not use sample products or stock for real purchases.
 
-La cobertura y las tarifas de entrega local están pendientes de definir. Cuando el negocio facilite sus zonas y tarifas, configura LOCAL_DELIVERY_RATES_JSON en el entorno de Commerce con un objeto que relacione códigos postales de cinco dígitos con importes en centavos, por ejemplo: LOCAL_DELIVERY_RATES_JSON={"34000":8000}. Ese valor es únicamente un ejemplo técnico, no una tarifa vigente. Reinicia Commerce tras cambiar la configuración. Una configuración vacía muestra cobertura pendiente; un código ausente en una configuración no vacía se considera fuera de cobertura.
-## Panel del dueño
-
-Abre [http://localhost:3000/admin](http://localhost:3000/admin). El acceso temporal está en el archivo privado `.env.admin.local`, generado por `npm.cmd run admin:create`. Si el usuario ya existe, el comando conserva su contraseña y permisos.
-
-El panel permite subir fotografías, administrar existencias, crear productos individuales o lotes, y mostrar, ocultar o eliminar publicaciones con confirmación. Consulta [la guía de administración](apps/frontend/admin-guide.md). Las fotos nuevas se guardan en `.data/uploads/`; conserva esta carpeta junto con la base de datos al hacer copias de seguridad.
-
-## API disponible
-
-Las rutas usan el prefijo `/api`. El gateway es el punto de entrada del frontend.
-
-| Método y ruta del gateway | Resultado |
-| --- | --- |
-| `GET /api/health` | El proceso del gateway está respondiendo |
-| `GET /api/ready` | Estado de sus dependencias |
-| `GET /api/products` | Publicaciones visibles con paginación |
-| `GET /api/products/:slug` | Una publicación visible; `404` si no existe |
-| `POST /api/auth/admin/login` | Acceso administrativo |
-| `GET /api/admin/products` | Lista privada con borradores |
-| `POST /api/admin/products` | Crear un producto |
-| `PATCH /api/admin/products/:id` | Editar con control de versión |
-| `DELETE /api/admin/products/:id` | Eliminar con control de versión |
-| `POST /api/admin/images` | Cargar una fotografía validada |
-
-```powershell
-Invoke-RestMethod 'http://127.0.0.1:4000/api/products?type=LOTE&page=1&pageSize=12'
-```
-
-Filtros admitidos: `q`, `category` y `type` (`PRODUCTO` o `LOTE`). `page` comienza en 1; `pageSize` permite de 1 a 48 y vale 12 por defecto. Los parámetros desconocidos o inválidos se rechazan.
-
-Todos los servicios exponen `/api/health`. Catalog también expone `/api/ready` para comprobar PostgreSQL. La salud de Auth o Commerce solo confirma que el proceso está activo; no implica que sus futuras funciones estén disponibles.
-
-## Comandos de trabajo
+## Useful commands
 
 ```powershell
 npm.cmd run build
@@ -113,46 +60,78 @@ npm.cmd run lint
 npm.cmd test
 npm.cmd run test:database
 npm.cmd run test:admin
+npm.cmd run test:customers
+npm.cmd run test:account
+npm.cmd run test:shop
+npm.cmd run test:payments
 ```
 
-Compila antes de ejecutar las pruebas: utilizan módulos compilados. `test:database` requiere PostgreSQL disponible y las migraciones aplicadas; ejecútalo sobre la base local de desarrollo o una base dedicada a pruebas. Verifica el recorrido de catálogo y gateway con PostgreSQL. Las pruebas específicas de reservas y pagos usan PostgreSQL local.
+Build before running the Node-based tests because they import compiled modules. Integration tests require a running PostgreSQL database with migrations applied. The CI workflow runs the database, seed, build, checks, and tests.
 
-| Comando | Uso |
+| Command | Purpose |
 | --- | --- |
-| `npm.cmd run db:generate` | Regenerar el cliente tras cambiar el esquema Prisma |
-| `npm.cmd run db:validate` | Validar el esquema Prisma |
-| `npm.cmd run db:migrate -- --name descripcion` | Crear y aplicar una migración durante desarrollo |
-| `npm.cmd run db:deploy` | Aplicar migraciones ya versionadas |
-| `npm.cmd run db:seed` | Cargar los tres ejemplos |
-| `npm.cmd run db:studio` | Inspeccionar datos de desarrollo |
-| `npm.cmd run infra:down` | Detener PostgreSQL conservando su volumen |
+| `npm.cmd run db:generate` | Regenerate the Prisma client after a schema change |
+| `npm.cmd run db:validate` | Validate the Prisma schema |
+| `npm.cmd run db:migrate -- --name change_name` | Create and apply a development migration |
+| `npm.cmd run db:deploy` | Apply versioned migrations |
+| `npm.cmd run db:seed` | Add sample products without resetting existing records |
+| `npm.cmd run db:studio` | Inspect development data |
+| `npm.cmd run infra:down` | Stop the local database container while retaining its volume |
 
-## Estructura
+The API gateway exposes `GET /api/health`, `GET /api/ready`, `GET /api/products`, and `GET /api/products/:slug`. Product listing supports `q`, `category`, `type` (`PRODUCTO` or `LOTE`), `page`, and `pageSize` (1–48).
+
+## Docker deployment
+
+The [Docker Compose guide](deploy/README.md) covers a complete local deployment and a remote demo through an HTTPS proxy. The demo can reuse the development database and uploaded photos; changes through that deployment then affect the same records. The configuration also supports an isolated rehearsal database. Use test-mode Stripe keys for demos and set `WEB_ORIGIN` to the public HTTPS address before starting Commerce.
+
+### Share a local demo with Cloudflare Tunnel
+
+This temporary setup publishes the Docker deployment from your computer. Install `cloudflared` and make it available on your PATH. The commands below use PowerShell and the development database; the remote site will read and modify those same records. Back up PostgreSQL and `.data/uploads/` before sharing the link.
+
+1. Keep the development database running with `npm.cmd run infra:up`. Prepare `.env.deploy` and the local TLS certificate using the [Docker Compose guide](deploy/README.md). In `.env.deploy`, set `DATABASE_URL` to the credentials and database name from your development `.env`, replacing its host and port with `ok-family-postgres-1:5432`. Set `WEB_ORIGIN=https://localhost:8443`, `DEPLOY_BIND_IP=127.0.0.1`, and `DEPLOY_HTTPS_PORT=8443`. If your HTTPS port is occupied, choose another local port and use it consistently below.
+2. From the repository root, build the current code and start the shared-database deployment:
+
+   ```powershell
+   $compose = @('--env-file', '.env.deploy', '-f', 'compose.deploy.yml', '-f', 'compose.deploy.shared.yml')
+   docker compose @compose build frontend migrate
+   docker compose @compose up -d --no-build --wait
+   ```
+
+3. In a second terminal, start the tunnel and leave it running. Replace `8443` if you configured another HTTPS port:
+
+   ```powershell
+   $tlsCert = (Resolve-Path .data/deploy-tls/fullchain.pem).Path
+   cloudflared tunnel --url https://localhost:8443 --origin-ca-pool $tlsCert
+   ```
+
+   The terminal prints a temporary `https://...trycloudflare.com` URL. Change `WEB_ORIGIN` in `.env.deploy` to that exact URL, without a trailing slash, then run `docker compose @compose up -d --no-build --wait` again in the first terminal. This updates the services' allowed origin and Stripe's return URL. Open `<public-url>/admin/ingresar` and sign in again; cookies from `localhost` do not carry over to the public domain.
+
+4. To demonstrate payments, use only Stripe sandbox credentials. Set `STRIPE_MODE=test`, `STRIPE_CHECKOUT_ENABLED=true`, and `STRIPE_SECRET_KEY` in `.env.deploy`. In a third terminal, start the Stripe listener and keep it running:
+
+   ```powershell
+   stripe.cmd listen --events checkout.session.completed,checkout.session.expired,payment_intent.payment_failed --forward-to https://localhost:8443/api/payments/stripe/webhook --skip-verify
+   ```
+
+   Copy the listener's `whsec_...` value to `STRIPE_WEBHOOK_SECRET` in `.env.deploy`, then run `docker compose @compose up -d --no-build --wait` again. The listener forwards signed sandbox events to the local webhook; check for a `200` response after a test payment.
+
+Quick Tunnel URLs change when the tunnel restarts. Each time, update `WEB_ORIGIN` and recreate the Compose services as above. Stop the tunnel and Stripe listener with `Ctrl+C`; stop the deployment with `docker compose @compose down` from the project root. Keep the development database running separately if you still need it locally.
+
+## Project layout
 
 ```text
 apps/
-  frontend/           Interfaz Next.js
-  api-gateway/        Entrada HTTP
-  auth-service/       Base para identidad y permisos
-  catalog-service/    Catálogo y futura autoridad de reservas
-  commerce-service/   Base para direcciones, pedidos y pagos
+  frontend/          Next.js storefront and dashboard
+  api-gateway/       HTTP entry point
+  auth-service/      Accounts and sessions
+  catalog-service/   Product catalog and uploads
+  commerce-service/  Cart, orders, and payments
 packages/
-  shared/             Contratos y funciones compartidas
-  database/           Esquema, migraciones, cliente y ejemplos
-  service-kit/        Configuración HTTP, validación y salud
-scripts/              Tareas del monorepo
-tests/                Pruebas de la base
-docs/                 Decisiones y próximos pasos
+  shared/            Shared contracts
+  database/          Prisma schema, migrations, and seed
+  service-kit/       HTTP configuration and validation
+scripts/             Development and owner setup
+tests/               Integration tests
+deploy/              Docker proxy configuration and guide
 ```
 
-## Configuración y límites
-
-`.env.example` contiene la configuración local. Las credenciales de Docker Compose son exclusivamente de desarrollo. `.env` y los secretos no se versionan.
-
-Los servicios escuchan en `127.0.0.1` por defecto. `WEB_ORIGIN` configura el origen permitido por CORS; no sustituye la autenticación. El límite de solicitudes se mantiene en memoria por proceso. Antes de desplegar habrá que implementar autorización, gestión de secretos, HTTPS y los controles del entorno.
-
-Las variables de JWT, Google y almacenamiento de objetos son espacios reservados para etapas futuras. No necesitas proporcionar esas credenciales para explorar el catálogo.
-
-Aunque los servicios se ejecutan por separado, comparten provisionalmente un cliente Prisma y un esquema físico. Los límites de propiedad están documentados, pero aún no existe aislamiento de persistencia entre servicios.
-
-Consulta [las decisiones de arquitectura](docs/architecture.md) y [los siguientes hitos](docs/roadmap.md).
+Secrets belong in local environment files and must not be committed. The services currently share one PostgreSQL schema; they are separate processes, not independently isolated databases.
